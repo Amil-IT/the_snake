@@ -1,5 +1,6 @@
 """Игра «Змейка» на Pygame."""
 from random import randint, choice
+from pathlib import Path
 
 
 import pygame
@@ -11,6 +12,9 @@ SCREEN_WIDTH, SCREEN_HEIGHT = 640, 480
 GRID_SIZE = 20
 GRID_WIDTH = SCREEN_WIDTH // GRID_SIZE
 GRID_HEIGHT = SCREEN_HEIGHT // GRID_SIZE
+
+# Переменная для загрузки изображения змейки
+assets = Path(__file__).parent / 'assets'
 
 # Направления движения:
 UP = (0, -1)
@@ -66,6 +70,10 @@ class Apple(GameObject):
         super().__init__()
         self.body_color = APPLE_COLOR
         self.randomize_position()
+        self.image = pygame.image.load('assets/apple.png')
+        self.image = pygame.transform.smoothscale(
+            self.image, (GRID_SIZE, GRID_SIZE)
+        )
 
     def randomize_position(self):
         """ФУНКЦИЯ ДЛЯ СОЗДАНИЯ СЛУЧАЙНЫХ КООРДИНАТ ЯБЛОКА."""
@@ -74,9 +82,7 @@ class Apple(GameObject):
 
     def draw(self):
         """ФУНКЦИЯ ДЛЯ РИСОВАНИЯ ЯБЛОКА."""
-        rect = pygame.Rect(self.position, (GRID_SIZE, GRID_SIZE))
-        pygame.draw.rect(screen, self.body_color, rect)
-        pygame.draw.rect(screen, BORDER_COLOR, rect, 1)
+        screen.blit(self.image, self.position)
 
 
 class Snake(GameObject):
@@ -91,6 +97,27 @@ class Snake(GameObject):
         self.direction = RIGHT
         self.next_direction = None
         self.body_color = choice(SNAKE_COLORS)
+        # Функция загрузки изображения змейки
+
+        def load_snake_image(filename):
+            image = pygame.image.load(assets / filename).convert_alpha()
+            return pygame.transform.smoothscale(image, (GRID_SIZE, GRID_SIZE))
+
+        self.head_images = {
+            UP: load_snake_image('head_up.png'),
+            DOWN: load_snake_image('head_down.png'),
+            LEFT: load_snake_image('head_left.png'),
+            RIGHT: load_snake_image('head_right.png'),
+        }
+
+        self.tail_images = {
+            UP: load_snake_image('end_up.png'),
+            DOWN: load_snake_image('end_down.png'),
+            LEFT: load_snake_image('end_left.png'),
+            RIGHT: load_snake_image('end_right.png'),
+        }
+
+        self.body_image = load_snake_image('Snake_middle.png')
 
     def update_color(self):
         """Выбор нового цвета для змейки."""
@@ -128,20 +155,40 @@ class Snake(GameObject):
 
     def draw(self):
         """ФУНКЦИЯ РИСОВАНИЯ ЗМЕЙКИ."""
-        for position in self.positions[:-1]:
-            rect = (pygame.Rect(position, (GRID_SIZE, GRID_SIZE)))
-            pygame.draw.rect(screen, self.body_color, rect)
-            pygame.draw.rect(screen, BORDER_COLOR, rect, 1)
+        # Тело: все клетки между головой и хвостом.
+        for position in self.positions[1:-1]:
+            screen.blit(self.body_image, position)
 
-        # Отрисовка головы змейки
-        head_rect = pygame.Rect(self.positions[0], (GRID_SIZE, GRID_SIZE))
-        pygame.draw.rect(screen, self.body_color, head_rect)
-        pygame.draw.rect(screen, BORDER_COLOR, head_rect, 1)
+        # Голова.
+        head_image = self.head_images[self.direction]
+        screen.blit(head_image, self.positions[0])
 
-        # Затирание последнего сегмента
-        if self.last:
-            last_rect = pygame.Rect(self.last, (GRID_SIZE, GRID_SIZE))
-            pygame.draw.rect(screen, BOARD_BACKGROUND_COLOR, last_rect)
+        # Хвост появляется, когда длина больше 1.
+        if len(self.positions) > 1:
+            tail_x, tail_y = self.positions[-1]
+            before_tail_x, before_tail_y = self.positions[-2]
+
+            difference_x = tail_x - before_tail_x
+            difference_y = tail_y - before_tail_y
+
+            # Учёт перехода змейки через край игрового поля.
+            if difference_x > GRID_SIZE:
+                difference_x -= SCREEN_WIDTH
+            elif difference_x < -GRID_SIZE:
+                difference_x += SCREEN_WIDTH
+
+            if difference_y > GRID_SIZE:
+                difference_y -= SCREEN_HEIGHT
+            elif difference_y < -GRID_SIZE:
+                difference_y += SCREEN_HEIGHT
+
+            tail_direction = (
+                difference_x // GRID_SIZE,
+                difference_y // GRID_SIZE,
+            )
+
+            tail_image = self.tail_images[tail_direction]
+            screen.blit(tail_image, self.positions[-1])
 
 
 def handle_keys(game_object):
@@ -205,6 +252,8 @@ def main():
             apples_eaten = 0
             apples = []
 
+        # Очистка экрана
+        screen.fill(BOARD_BACKGROUND_COLOR)
         # Рисование змеи
         snake.draw()
 
