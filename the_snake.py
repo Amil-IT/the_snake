@@ -160,8 +160,23 @@ class Snake(GameObject):
             screen.blit(self.body_image, position)
 
         # Голова.
+        head_x, head_y = self.positions[0]
+        if len(self.positions) > 1:
+            neck_size = 4
+            edge = GRID_SIZE - neck_size
+
+            neck_rect = {
+                UP: (head_x, head_y + edge, GRID_SIZE, neck_size),
+                DOWN: (head_x, head_y, GRID_SIZE, neck_size),
+                LEFT: (head_x + edge, head_y, neck_size, GRID_SIZE),
+                RIGHT: (head_x, head_y, neck_size, GRID_SIZE),
+            }[self.direction]
+
+            body_color = self.body_image.get_at((0, 0))
+            screen.fill(body_color, neck_rect)
+
         head_image = self.head_images[self.direction]
-        screen.blit(head_image, self.positions[0])
+        screen.blit(head_image, (head_x, head_y))
 
         # Хвост появляется, когда длина больше 1.
         if len(self.positions) > 1:
